@@ -1,464 +1,467 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Admin Pricelist & Foto - Titik Rasa</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Titik Rasa — Pricelist & Foto</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: {
-          colors: {
-            brand: { 50: '#FDFBF7', 100: '#F7F2EA', 200: '#EADBC8', 600: '#5C3A21', 700: '#3D2413', 800: '#26170B', 900: '#140C05' },
-            terracotta: { DEFAULT: '#C86D51', hover: '#B55B3F' }
-          }
-        }
-      }
-    }
-  </script>
+  <script src="assets/js/config.js"></script>
 </head>
-<body class="bg-brand-50 text-brand-800 min-h-screen p-3 sm:p-6 font-sans">
-
-  <!-- Overlay Login Password -->
-  <div id="auth-gate" class="fixed inset-0 z-50 bg-brand-900/75 backdrop-blur-sm flex items-center justify-center p-4">
-    <form id="auth-form" onsubmit="handleUnlock(event)" class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-brand-200 space-y-4">
+<body class="bg-amber-50/50 text-stone-800 min-h-screen">
+  <div class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+    <!-- Header -->
+    <header class="bg-white border border-amber-200/80 rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h2 class="text-2xl font-bold text-brand-800">Masuk Admin</h2>
-        <p class="text-xs text-brand-500 mt-1">Masukkan password admin untuk mengakses pricelist & upload foto Titik Rasa.</p>
-      </div>
-      <div>
-        <label for="gate-password" class="block text-xs font-bold uppercase tracking-wider text-brand-600 mb-1">Password Admin</label>
-        <div class="relative">
-          <input
-            type="password"
-            id="gate-password"
-            required
-            autocomplete="current-password"
-            placeholder="••••••••"
-            class="w-full pl-4 pr-12 py-3 rounded-xl border border-brand-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
-          >
-          <button
-            type="button"
-            id="toggle-gate-password"
-            onclick="toggleGatePasswordVisibility()"
-            aria-label="Tampilkan password"
-            aria-pressed="false"
-            class="absolute inset-y-0 right-0 px-3.5 flex items-center text-brand-500 hover:text-brand-800 transition-colors"
-          >
-            <svg id="icon-eye-open" class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-            </svg>
-            <svg id="icon-eye-closed" class="w-5 h-5 hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-            </svg>
-          </button>
-        </div>
-      </div>
-      <p id="gate-error" class="text-xs text-red-600 hidden"></p>
-      <button type="submit" id="gate-submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white py-3 rounded-xl text-sm font-semibold">
-        Buka Panel Admin
-      </button>
-      <a href="index.html" class="block text-center text-xs text-brand-500 hover:text-brand-800">Kembali ke Katalog</a>
-    </form>
-  </div>
-
-  <!-- Workspace Admin -->
-  <div id="admin-workspace" class="max-w-4xl mx-auto space-y-6 hidden">
-    <div class="bg-white rounded-2xl p-4 border border-brand-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sticky top-2 z-30 shadow-sm">
-      <div>
-        <h1 class="text-xl font-bold text-brand-700">Admin Titik Rasa</h1>
-        <p class="text-xs text-brand-600">Upload foto otomatis ke Google Drive & ubah pricelist langsung</p>
+        <h1 class="text-xl font-bold text-stone-900">Admin Titik Rasa</h1>
+        <p class="text-sm text-stone-600">
+          Update harga, detail produk, &amp; URL foto Google Drive ke Google Sheets (tanpa DriveApp).
+        </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <button onclick="lockAdmin()" class="bg-brand-100 hover:bg-brand-200 text-brand-800 px-3 py-2 rounded-xl text-xs font-semibold">Kunci</button>
-        <button onclick="loadProducts()" class="bg-brand-100 hover:bg-brand-200 text-brand-800 px-3 py-2 rounded-xl text-xs font-semibold">Refresh</button>
-        <a href="index.html" class="bg-brand-600 text-white px-3 py-2 rounded-xl text-xs font-semibold">Lihat Web</a>
+        <button
+          type="button"
+          onclick="openAuthModal()"
+          class="px-3.5 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-sm font-medium"
+        >
+          PIN / Kunci
+        </button>
+        <button
+          type="button"
+          onclick="fetchAndRenderProducts()"
+          class="px-3.5 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-sm font-medium"
+        >
+          Refresh
+        </button>
+        <a
+          href="index.html"
+          class="px-4 py-2 rounded-xl bg-amber-900 hover:bg-amber-800 text-white text-sm font-semibold"
+        >
+          Lihat Web
+        </a>
       </div>
-    </div>
+    </header>
 
-    <div id="status-msg" class="hidden p-3 rounded-xl text-sm font-medium"></div>
+    <!-- Status Banner -->
+    <div id="status-banner" class="hidden rounded-xl px-4 py-3 text-sm font-medium border"></div>
 
-    <!-- Preview Pricelist Cepat -->
-    <div class="bg-white rounded-2xl border border-brand-200 overflow-hidden">
-      <div class="px-4 py-3 bg-brand-100/70 border-b border-brand-200 text-xs font-bold uppercase tracking-wider text-brand-700">
+    <!-- Preview Pricelist Aktif -->
+    <section class="bg-white border border-amber-200/80 rounded-2xl overflow-hidden shadow-sm">
+      <div class="px-5 py-3 bg-amber-50 border-b border-amber-200/70 text-xs font-bold tracking-wider uppercase text-amber-950">
         Preview Pricelist Aktif
       </div>
       <div class="overflow-x-auto">
-        <table class="w-full text-xs sm:text-sm text-left">
-          <thead class="bg-brand-600 text-white">
-            <tr>
-              <th class="py-2.5 px-4">Varian</th>
-              <th class="py-2.5 px-3 text-center">250 ml</th>
-              <th class="py-2.5 px-3 text-center">150 ml</th>
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="bg-amber-950 text-amber-50">
+              <th class="text-left px-4 py-3 font-semibold">Varian</th>
+              <th class="text-center px-4 py-3 font-semibold">250 ml</th>
+              <th class="text-center px-4 py-3 font-semibold">150 ml</th>
             </tr>
           </thead>
-          <tbody id="pricelist-preview" class="divide-y divide-brand-100"></tbody>
+          <tbody id="pricelist-preview-body" class="divide-y divide-stone-200">
+            <tr>
+              <td colspan="3" class="px-4 py-4 text-center text-stone-500">Memuat data...</td>
+            </tr>
+          </tbody>
         </table>
       </div>
-    </div>
+    </section>
 
-    <div id="admin-list" class="space-y-4">Memuat data produk...</div>
+    <!-- Daftar Form Produk -->
+    <section id="products-container" class="space-y-4"></section>
   </div>
 
-  <script src="assets/js/config.js"></script>
+  <!-- Modal PIN Admin -->
+  <div id="auth-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
+      <h2 class="text-lg font-bold text-stone-900">Verifikasi PIN Admin</h2>
+      <p class="text-sm text-stone-600">Masukkan PIN/password admin untuk menyimpan perubahan ke Google Sheets.</p>
+      <input
+        id="auth-pin-input"
+        type="password"
+        placeholder="Masukkan PIN Admin"
+        class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-700"
+      />
+      <div class="flex justify-end gap-2">
+        <button
+          type="button"
+          onclick="closeAuthModal()"
+          class="px-4 py-2 rounded-xl border border-stone-300 text-sm font-medium"
+        >
+          Batal
+        </button>
+        <button
+          type="button"
+          onclick="submitAuthModal()"
+          class="px-4 py-2 rounded-xl bg-amber-900 text-white text-sm font-semibold"
+        >
+          Simpan PIN
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
-    let products = [];
-    let cacheVersion = Date.now().toString().slice(-6);
-    let savingProductIdx = null;
-    const uploadingProductIndices = new Set();
+    const PIN_STORAGE_KEY = 'titik_rasa_admin_pin';
+    let productsCache = [];
 
-    const rp = (n) => n === null || n === '' || Number.isNaN(Number(n))
-      ? '-'
-      : new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(Number(n));
-
-    function escapeAttr(val) {
-      return String(val ?? '')
-        .replace(/&/g, '&amp;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+    function getApiUrl() {
+      const cfg = window.TITIK_RASA_CONFIG || {};
+      return String(cfg.API_URL || cfg.apiUrl || '').trim();
     }
 
-    function showStatus(msg, isError = false) {
-      const el = document.getElementById('status-msg');
-      el.textContent = msg;
-      el.className = `p-3 rounded-xl text-sm font-medium ${isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-800'}`;
-      el.classList.remove('hidden');
-      setTimeout(() => el.classList.add('hidden'), 5500);
+    function getAdminPassword() {
+      return sessionStorage.getItem(PIN_STORAGE_KEY) || '';
     }
 
-    function setGatePasswordVisibility(visible) {
-      const input = document.getElementById('gate-password');
-      const btn = document.getElementById('toggle-gate-password');
-      const eyeOpen = document.getElementById('icon-eye-open');
-      const eyeClosed = document.getElementById('icon-eye-closed');
-      if (!input || !btn || !eyeOpen || !eyeClosed) return;
-
-      input.type = visible ? 'text' : 'password';
-      btn.setAttribute('aria-pressed', String(visible));
-      btn.setAttribute('aria-label', visible ? 'Sembunyikan password' : 'Tampilkan password');
-      eyeOpen.classList.toggle('hidden', visible);
-      eyeClosed.classList.toggle('hidden', !visible);
-    }
-
-    function toggleGatePasswordVisibility() {
-      const input = document.getElementById('gate-password');
-      if (!input) return;
-      setGatePasswordVisibility(input.type === 'password');
-    }
-
-    function setUnlockedUI(unlocked) {
-      document.getElementById('auth-gate').classList.toggle('hidden', unlocked);
-      document.getElementById('admin-workspace').classList.toggle('hidden', !unlocked);
-    }
-
-    function lockAdmin() {
-      clearAdminPassword();
-      setGatePasswordVisibility(false);
-      setUnlockedUI(false);
-      document.getElementById('gate-password').focus();
-    }
-
-    async function handleUnlock(e) {
-      e.preventDefault();
-      const errEl = document.getElementById('gate-error');
-      const btn = document.getElementById('gate-submit');
-      const password = document.getElementById('gate-password').value.trim();
-      if (!password) return;
-
-      errEl.classList.add('hidden');
-      btn.disabled = true;
-      btn.textContent = 'Memeriksa...';
-
-      try {
-        const result = await postAdminPayload({ action: 'verifyAuth', password });
-        if (result && result.status === 'success') {
-          saveAdminPassword(password);
-          document.getElementById('gate-password').value = '';
-          setGatePasswordVisibility(false);
-          setUnlockedUI(true);
-          await loadProducts();
-        } else {
-          errEl.textContent = (result && result.message) || 'Password salah.';
-          errEl.classList.remove('hidden');
-        }
-      } catch (err) {
-        errEl.textContent = 'Gagal memverifikasi password. Cek API_URL atau deployment Apps Script.';
-        errEl.classList.remove('hidden');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Buka Panel Admin';
+    function setStatus(message, type = 'info') {
+      const el = document.getElementById('status-banner');
+      if (!message) {
+        el.className = 'hidden rounded-xl px-4 py-3 text-sm font-medium border';
+        el.textContent = '';
+        return;
       }
-    }
-
-    async function loadProducts() {
-      try {
-        cacheVersion = Date.now().toString().slice(-6);
-        const data = await fetchLiveProducts();
-        products = Array.isArray(data) ? data : [];
-        renderPreview();
-        renderAdminList();
-      } catch (e) {
-        document.getElementById('admin-list').innerHTML = `<p class="text-red-600 text-sm">Gagal memuat data dari Apps Script.</p>`;
-      }
-    }
-
-    function renderPreview() {
-      document.getElementById('pricelist-preview').innerHTML = products.map(p => `
-        <tr>
-          <td class="py-2.5 px-4 font-semibold">${escapeAttr(p.name)}</td>
-          <td class="py-2.5 px-3 text-center">${rp(p.prices && p.prices[250])}</td>
-          <td class="py-2.5 px-3 text-center">${rp(p.prices && p.prices[150])}</td>
-        </tr>
-      `).join('');
-    }
-
-    function renderAdminList() {
-      document.getElementById('admin-list').innerHTML = products.map((p, idx) => `
-        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-brand-200 shadow-sm space-y-4">
-          <div class="flex items-center gap-4">
-            <img id="preview-img-${idx}" src="${escapeAttr(withCacheBuster(p.image, cacheVersion))}" alt="${escapeAttr(p.name)}" class="w-20 h-20 rounded-xl object-cover bg-brand-100 border border-brand-200 shrink-0" onerror="this.src='https://placehold.co/150?text=Foto'">
-            <div class="flex-1 space-y-2">
-              <div class="font-bold text-brand-800">${escapeAttr(p.name)} <span class="text-xs font-normal text-brand-500">(${escapeAttr(p.id)})</span></div>
-              <label id="upload-label-${idx}" class="inline-flex items-center gap-2 bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer">
-                <span id="upload-text-${idx}">Upload Foto ke Google Drive</span>
-                <input type="file" accept="image/*" class="hidden" onchange="uploadPhoto(${idx}, this)">
-              </label>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-            <div>
-              <label class="text-xs font-bold text-brand-600">Nama Varian</label>
-              <input id="name-${idx}" value="${escapeAttr(p.name)}" class="w-full px-3 py-2 rounded-xl border border-brand-200">
-            </div>
-            <div>
-              <label class="text-xs font-bold text-brand-600">Badge</label>
-              <input id="badge-${idx}" value="${escapeAttr(p.badge || '')}" class="w-full px-3 py-2 rounded-xl border border-brand-200">
-            </div>
-            <div>
-              <label class="text-xs font-bold text-brand-600">Harga 250 ml (Rp)</label>
-              <input type="number" id="p250-${idx}" value="${p.prices && p.prices[250] != null ? escapeAttr(p.prices[250]) : ''}" placeholder="Kosongkan jika tidak ada" class="w-full px-3 py-2 rounded-xl border border-brand-200">
-            </div>
-            <div>
-              <label class="text-xs font-bold text-brand-600">Harga 150 ml (Rp)</label>
-              <input type="number" id="p150-${idx}" value="${p.prices && p.prices[150] != null ? escapeAttr(p.prices[150]) : ''}" placeholder="Kosongkan jika tidak ada" class="w-full px-3 py-2 rounded-xl border border-brand-200">
-            </div>
-            <div class="sm:col-span-2">
-              <label class="text-xs font-bold text-brand-600">URL Foto (otomatis terisi setelah upload ke Drive)</label>
-              <input id="img-${idx}" value="${escapeAttr(p.image || '')}" oninput="syncImagePreview(${idx}, this.value)" class="w-full px-3 py-2 rounded-xl border border-brand-200 text-xs">
-            </div>
-            <div class="sm:col-span-2">
-              <label class="text-xs font-bold text-brand-600">Deskripsi</label>
-              <input id="desc-${idx}" value="${escapeAttr(p.description || '')}" class="w-full px-3 py-2 rounded-xl border border-brand-200">
-            </div>
-          </div>
-
-          <div class="flex justify-end">
-            <button id="save-btn-${idx}" onclick="saveProduct(${idx})" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold">
-              Simpan Pricelist & Foto
-            </button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    function syncImagePreview(idx, rawUrl) {
-      const cleaned = String(rawUrl || '').trim();
-      if (products[idx]) {
-        products[idx].image = cleaned;
-      }
-      const preview = document.getElementById(`preview-img-${idx}`);
-      if (preview && cleaned) {
-        preview.src = withCacheBuster(cleaned, Date.now().toString().slice(-6));
-      }
-    }
-
-    function compressImageToBase64(file, maxWidth = 900, quality = 0.8) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img = new Image();
-          img.onload = () => {
-            const scale = Math.min(1, maxWidth / img.width);
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.round(img.width * scale);
-            canvas.height = Math.round(img.height * scale);
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            const dataUrl = canvas.toDataURL('image/jpeg', quality);
-            const parts = dataUrl.split(',');
-            if (!parts[1]) return reject(new Error('Gagal mengonversi gambar ke base64.'));
-            resolve(parts[1]);
-          };
-          img.onerror = () => reject(new Error('Gagal memuat gambar untuk dikompres.'));
-          img.src = e.target.result;
-        };
-        reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-        reader.readAsDataURL(file);
-      });
-    }
-
-    async function uploadPhoto(idx, inputEl) {
-      const password = getSavedAdminPassword();
-      const file = inputEl && inputEl.files && inputEl.files[0];
-      if (!file) return;
-
-      if (!password) {
-        inputEl.value = '';
-        lockAdmin();
-        return showStatus('Sesi admin habis. Silakan masuk ulang.', true);
-      }
-
-      const product = products[idx];
-      if (!product) return;
-
-      const uploadText = document.getElementById(`upload-text-${idx}`);
-      const uploadLabel = document.getElementById(`upload-label-${idx}`);
-      uploadingProductIndices.add(idx);
-      if (uploadText) uploadText.textContent = 'Mengupload...';
-      if (uploadLabel) uploadLabel.classList.add('opacity-60', 'pointer-events-none');
-
-      showStatus(`Mengupload foto ${product.name} ke Google Drive...`);
-
-      try {
-        const base64 = await compressImageToBase64(file);
-        const result = await postAdminPayload({
-          action: 'uploadImage',
-          password,
-          fileName: `${product.id}-${Date.now()}.jpg`,
-          mimeType: 'image/jpeg',
-          base64
-        });
-
-        if (!result || result.status !== 'success' || !result.url) {
-          throw new Error((result && result.message) || 'Upload ke Google Drive tidak mengembalikan URL.');
-        }
-
-        const driveUrl = String(result.url).trim();
-        cacheVersion = Date.now().toString().slice(-6);
-
-        products[idx].image = driveUrl;
-        const imgInput = document.getElementById(`img-${idx}`);
-        const previewImg = document.getElementById(`preview-img-${idx}`);
-        if (imgInput) imgInput.value = driveUrl;
-        if (previewImg) previewImg.src = withCacheBuster(driveUrl, cacheVersion);
-
-        showStatus('Foto terupload ke Google Drive. Menyimpan URL ke Google Sheet...');
-        await saveProduct(idx, { overrideImageUrl: driveUrl, skipRerender: true });
-      } catch (err) {
-        console.error('uploadPhoto error:', err);
-        showStatus(err.message || 'Gagal upload foto. Cek koneksi atau deployment Apps Script.', true);
-      } finally {
-        uploadingProductIndices.delete(idx);
-        if (inputEl) inputEl.value = '';
-        const currentText = document.getElementById(`upload-text-${idx}`);
-        const currentLabel = document.getElementById(`upload-label-${idx}`);
-        if (currentText) currentText.textContent = 'Upload Foto ke Google Drive';
-        if (currentLabel) currentLabel.classList.remove('opacity-60', 'pointer-events-none');
-      }
-    }
-
-    async function saveProduct(idx, opts = {}) {
-      if (savingProductIdx === idx) return;
-      const password = getSavedAdminPassword();
-      if (!password) {
-        lockAdmin();
-        return showStatus('Sesi admin habis. Silakan masuk ulang.', true);
-      }
-
-      const current = products[idx];
-      if (!current) return;
-
-      const imgInput = document.getElementById(`img-${idx}`);
-      const resolvedImage = String(
-        opts.overrideImageUrl ||
-        (imgInput && imgInput.value.trim()) ||
-        current.image ||
-        ''
-      ).trim();
-
-      const p250Val = document.getElementById(`p250-${idx}`).value;
-      const p150Val = document.getElementById(`p150-${idx}`).value;
-
-      const updated = {
-        ...current,
-        name: document.getElementById(`name-${idx}`).value.trim(),
-        badge: document.getElementById(`badge-${idx}`).value.trim(),
-        image: resolvedImage,
-        description: document.getElementById(`desc-${idx}`).value.trim(),
-        prices: {
-          250: p250Val === '' ? null : Number(p250Val),
-          150: p150Val === '' ? null : Number(p150Val)
-        }
+      const styles = {
+        info: 'bg-amber-50 text-amber-950 border-amber-300',
+        success: 'bg-emerald-50 text-emerald-900 border-emerald-300',
+        error: 'bg-red-50 text-red-900 border-red-300'
       };
+      el.className = `rounded-xl px-4 py-3 text-sm font-medium border ${styles[type] || styles.info}`;
+      el.textContent = message;
+    }
 
-      const saveBtn = document.getElementById(`save-btn-${idx}`);
-      savingProductIdx = idx;
-      if (saveBtn) {
-        saveBtn.disabled = true;
-        saveBtn.textContent = 'Menyimpan...';
+    function formatRupiah(val) {
+      if (val === null || val === undefined || val === '') return '-';
+      const num = Number(val);
+      if (Number.isNaN(num)) return '-';
+      return 'Rp ' + num.toLocaleString('id-ID');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Mengubah link Google Drive (/file/d/<ID>/view atau ?id=<ID>) ke lh3 direct image URL
+    function normalizeDriveImageUrl(rawUrl) {
+      const url = String(rawUrl || '').trim();
+      if (!url) return '';
+
+      const fileMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (fileMatch && fileMatch[1]) {
+        return `https://lh3.googleusercontent.com/d/${fileMatch[1]}`;
       }
 
-      try {
-        const result = await postAdminPayload({
-          action: 'updateProduct',
-          password,
-          product: updated
-        });
+      const queryMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (queryMatch && queryMatch[1]) {
+        return `https://lh3.googleusercontent.com/d/${queryMatch[1]}`;
+      }
 
-        if (!result || result.status !== 'success') {
-          throw new Error((result && result.message) || 'Gagal menyimpan perubahan ke Google Sheet.');
-        }
+      return url;
+    }
 
-        cacheVersion = Date.now().toString().slice(-6);
-        products[idx] = updated;
-        if (imgInput) imgInput.value = updated.image;
+    function previewLocalPhoto(productId, fileInput) {
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      if (!file) return;
+      const imgEl = document.getElementById(`preview-${productId}`);
+      if (imgEl) {
+        imgEl.src = URL.createObjectURL(file);
+      }
+      setStatus(
+        `Preview lokal ${file.name} ditampilkan. Upload file ke folder Google Drive, lalu tempel link-nya ke kolom URL Foto dan klik Simpan Pricelist & Foto.`,
+        'info'
+      );
+    }
 
-        const previewImg = document.getElementById(`preview-img-${idx}`);
-        if (previewImg && updated.image) {
-          previewImg.src = withCacheBuster(updated.image, cacheVersion);
-        }
-
-        renderPreview();
-        if (!opts.skipRerender) {
-          renderAdminList();
-        }
-        showStatus(`${updated.name} berhasil disimpan ke Google Sheet!`);
-      } catch (err) {
-        console.error('saveProduct error:', err);
-        showStatus(err.message || 'Gagal menyimpan perubahan.', true);
-      } finally {
-        savingProductIdx = null;
-        const currentBtn = document.getElementById(`save-btn-${idx}`);
-        if (currentBtn) {
-          currentBtn.disabled = false;
-          currentBtn.textContent = 'Simpan Pricelist & Foto';
-        }
+    function onImageUrlBlur(productId) {
+      const input = document.getElementById(`image-${productId}`);
+      const preview = document.getElementById(`preview-${productId}`);
+      if (!input) return;
+      const normalized = normalizeDriveImageUrl(input.value);
+      input.value = normalized;
+      if (preview && normalized) {
+        preview.src = normalized;
       }
     }
 
-    (async () => {
-      const savedPw = getSavedAdminPassword();
-      if (!savedPw) {
-        setUnlockedUI(false);
+    function openAuthModal() {
+      const modal = document.getElementById('auth-modal');
+      const input = document.getElementById('auth-pin-input');
+      input.value = getAdminPassword();
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      input.focus();
+    }
+
+    function closeAuthModal() {
+      const modal = document.getElementById('auth-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function postAdminPayload(payload) {
+      const apiUrl = getApiUrl();
+      if (!apiUrl) {
+        throw new Error('API_URL belum dikonfigurasi di assets/js/config.js');
+      }
+      const res = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        throw new Error('Respons Apps Script bukan JSON valid');
+      }
+    }
+
+    async function submitAuthModal() {
+      const pin = document.getElementById('auth-pin-input').value.trim();
+      if (!pin) {
+        setStatus('PIN Admin tidak boleh kosong.', 'error');
         return;
       }
       try {
-        const res = await postAdminPayload({ action: 'verifyAuth', password: savedPw });
-        if (res && res.status === 'success') {
-          setUnlockedUI(true);
-          await loadProducts();
-        } else {
-          lockAdmin();
+        setStatus('Memverifikasi PIN Admin...', 'info');
+        const result = await postAdminPayload({ action: 'verifyAuth', password: pin });
+        if (result.status !== 'success') {
+          throw new Error(result.message || 'PIN Admin salah');
         }
-      } catch (e) {
-        lockAdmin();
+        sessionStorage.setItem(PIN_STORAGE_KEY, pin);
+        closeAuthModal();
+        setStatus('PIN Admin terverifikasi.', 'success');
+      } catch (err) {
+        setStatus(`Verifikasi gagal: ${err.message}`, 'error');
       }
-    })();
+    }
+
+    function renderPreviewTable(products) {
+      const tbody = document.getElementById('pricelist-preview-body');
+      if (!products.length) {
+        tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-4 text-center text-stone-500">Tidak ada data produk.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = products.map((p) => {
+        const prices = p.prices || {};
+        return `
+          <tr>
+            <td class="px-4 py-3 font-medium text-stone-900">${escapeHtml(p.name)} <span class="text-xs text-stone-400">(${escapeHtml(p.id)})</span></td>
+            <td class="px-4 py-3 text-center">${formatRupiah(prices[250])}</td>
+            <td class="px-4 py-3 text-center">${formatRupiah(prices[150])}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderProductCards(products) {
+      const container = document.getElementById('products-container');
+      if (!products.length) {
+        container.innerHTML = '<div class="bg-white border border-amber-200 rounded-2xl p-6 text-center text-stone-500">Produk kosong.</div>';
+        return;
+      }
+
+      container.innerHTML = products.map((p) => {
+        const id = escapeHtml(p.id);
+        const prices = p.prices || {};
+        const imgSrc = normalizeDriveImageUrl(p.image || `assets/images/${p.id}.jpg`);
+
+        return `
+          <article class="bg-white border border-amber-200/80 rounded-2xl p-5 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row gap-5">
+              <div class="w-full sm:w-40 shrink-0 space-y-2">
+                <img
+                  id="preview-${id}"
+                  src="${escapeHtml(imgSrc)}"
+                  alt="${escapeHtml(p.name)}"
+                  class="w-full h-40 object-cover rounded-xl border border-stone-200 bg-stone-100"
+                  onerror="this.src='assets/images/${id}.jpg'"
+                />
+                <label class="block">
+                  <span class="sr-only">Pilih foto lokal untuk preview</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onchange="previewLocalPhoto('${id}', this)"
+                    class="block w-full text-xs text-stone-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-amber-900 file:text-white file:font-semibold hover:file:bg-amber-800 cursor-pointer"
+                  />
+                </label>
+              </div>
+
+              <div class="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label class="block text-xs font-semibold text-stone-600 mb-1">Nama Varian (${id})</label>
+                  <input
+                    id="name-${id}"
+                    type="text"
+                    value="${escapeHtml(p.name)}"
+                    class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-stone-600 mb-1">Badge</label>
+                  <input
+                    id="badge-${id}"
+                    type="text"
+                    value="${escapeHtml(p.badge || '')}"
+                    placeholder="Contoh: Best Seller / Authentic"
+                    class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-stone-600 mb-1">Harga 250 ml (Rp)</label>
+                  <input
+                    id="price250-${id}"
+                    type="number"
+                    value="${prices[250] ?? ''}"
+                    class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-stone-600 mb-1">Harga 150 ml (Rp)</label>
+                  <input
+                    id="price150-${id}"
+                    type="number"
+                    value="${prices[150] ?? ''}"
+                    class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-stone-600 mb-1">Kategori</label>
+                  <input
+                    id="category-${id}"
+                    type="text"
+                    value="${escapeHtml(p.category || 'tea')}"
+                    class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
+                  />
+                </div>
+
+                <div>
+                  <label class="block text-xs font-semibold text-stone-600 mb-1">URL Foto (tempel link Google Drive)</label>
+                  <input
+                    id="image-${id}"
+                    type="text"
+                    value="${escapeHtml(p.image || '')}"
+                    onblur="onImageUrlBlur('${id}')"
+                    placeholder="https://drive.google.com/file/d/.../view"
+                    class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
+                  />
+                </div>
+
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold text-stone-600 mb-1">Deskripsi</label>
+                  <textarea
+                    id="desc-${id}"
+                    rows="2"
+                    class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
+                  >${escapeHtml(p.description || '')}</textarea>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button
+                type="button"
+                id="save-btn-${id}"
+                onclick="saveProduct('${id}')"
+                class="px-5 py-2.5 rounded-xl bg-amber-900 hover:bg-amber-800 text-white text-sm font-semibold"
+              >
+                Simpan Pricelist &amp; Foto
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    async function saveProduct(productId) {
+      let password = getAdminPassword();
+      if (!password) {
+        openAuthModal();
+        setStatus('Masukkan PIN Admin terlebih dahulu sebelum menyimpan.', 'info');
+        return;
+      }
+
+      const btn = document.getElementById(`save-btn-${productId}`);
+      const imageInput = document.getElementById(`image-${productId}`);
+      const normalizedImage = normalizeDriveImageUrl(imageInput ? imageInput.value : '');
+      if (imageInput) imageInput.value = normalizedImage;
+
+      const payload = {
+        action: 'updateProduct',
+        password,
+        product: {
+          id: productId,
+          name: document.getElementById(`name-${productId}`).value.trim(),
+          category: document.getElementById(`category-${productId}`).value.trim() || 'tea',
+          badge: document.getElementById(`badge-${productId}`).value.trim(),
+          description: document.getElementById(`desc-${productId}`).value.trim(),
+          image: normalizedImage,
+          prices: {
+            250: document.getElementById(`price250-${productId}`).value,
+            150: document.getElementById(`price150-${productId}`).value
+          }
+        }
+      };
+
+      try {
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = 'Menyimpan...';
+        }
+        setStatus(`Menyimpan perubahan untuk ${productId}...`, 'info');
+
+        const result = await postAdminPayload(payload);
+        if (result.status !== 'success') {
+          throw new Error(result.message || 'Gagal menyimpan produk');
+        }
+
+        setStatus(`Produk ${productId} berhasil disimpan ke Google Sheets.`, 'success');
+        await fetchAndRenderProducts();
+      } catch (err) {
+        setStatus(`Gagal menyimpan ${productId}: ${err.message}`, 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Simpan Pricelist & Foto';
+        }
+      }
+    }
+
+    async function fetchAndRenderProducts() {
+      const apiUrl = getApiUrl();
+      if (!apiUrl) {
+        setStatus('API_URL kosong pada assets/js/config.js.', 'error');
+        return;
+      }
+      try {
+        setStatus('Memuat data produk dari Google Sheets...', 'info');
+        const res = await fetch(`${apiUrl}?t=${Date.now()}`);
+        const data = await res.json();
+        if (!Array.isArray(data)) {
+          throw new Error(data.message || 'Format data produk tidak valid');
+        }
+        productsCache = data;
+        renderPreviewTable(productsCache);
+        renderProductCards(productsCache);
+        setStatus('', 'info');
+      } catch (err) {
+        setStatus(`Gagal memuat produk: ${err.message}`, 'error');
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      fetchAndRenderProducts();
+    });
   </script>
 </body>
 </html>
+
