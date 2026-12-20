@@ -14,7 +14,7 @@
       <div>
         <h1 class="text-xl font-bold text-stone-900">Admin Titik Rasa</h1>
         <p class="text-sm text-stone-600">
-          Update harga, detail produk, &amp; URL foto Google Drive ke Google Sheets (tanpa DriveApp).
+          Update harga, detail produk, &amp; foto langsung ke AppState Google Sheets (tanpa DriveApp &amp; tanpa URL).
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
@@ -103,17 +103,29 @@
 
   <script>
     const PIN_STORAGE_KEY = 'titik_rasa_admin_pin';
+    const MAX_BASE64_PER_PRODUCT = 7800; // aman untuk 6 produk dalam 1 sel AppState (< 49.000 chars)
     let productsCache = [];
+    const pendingImages = {}; // { [productId]: 'data:image/jpeg;base64,...' }
 
     function getApiUrl() {
       const cfg = (typeof TITIK_RASA_CONFIG !== 'undefined' && TITIK_RASA_CONFIG)
-       || window.TITIK_RASA_CONFIG
-       || {};
+        || window.TITIK_RASA_CONFIG
+        || {};
       return String(cfg.API_URL || cfg.apiUrl || '').trim();
     }
 
     function getAdminPassword() {
+      if (typeof getSavedAdminPassword === 'function') {
+        return getSavedAdminPassword() || sessionStorage.getItem(PIN_STORAGE_KEY) || '';
+      }
       return sessionStorage.getItem(PIN_STORAGE_KEY) || '';
+    }
+
+    function setAdminPassword(pw) {
+      if (typeof saveAdminPassword === 'function') {
+        saveAdminPassword(pw);
+      }
+      sessionStorage.setItem(PIN_STORAGE_KEY, pw);
     }
 
     function setStatus(message, type = 'info') {
@@ -147,45 +159,70 @@
         .replace(/"/g, '&quot;');
     }
 
-    // Mengubah link Google Drive (/file/d/<ID>/view atau ?id=<ID>) ke lh3 direct image URL
-    function normalizeDriveImageUrl(rawUrl) {
-      const url = String(rawUrl || '').trim();
-      if (!url) return '';
+    function compressFileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Format gambar tidak didukung'));
+          img.onload = () => {
+            const steps = [
+              { maxDim: 520, quality: 0.72 },
+              { maxDim: 380, quality: 0.62 },
+              { maxDim: 280, quality: 0.52 }
+            ];
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
 
-      const fileMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
-      if (fileMatch && fileMatch[1]) {
-        return `https://lh3.googleusercontent.com/d/${fileMatch[1]}`;
-      }
+            for (const step of steps) {
+              let { width, height } = img;
+              if (width > height && width > step.maxDim) {
+                height = Math.round((height * step.maxDim) / width);
+                width = step.maxDim;
+              } else if (height >= width && height > step.maxDim) {
+                width = Math.round((width * step.maxDim) / height);
+                height = step.maxDim;
+              }
+              canvas.width = width;
+              canvas.height = height;
+              ctx.clearRect(0, 0, width, height);
+              ctx.drawImage(img, 0, 0, width, height);
 
-      const queryMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-      if (queryMatch && queryMatch[1]) {
-        return `https://lh3.googleusercontent.com/d/${queryMatch[1]}`;
-      }
+              const dataUrl = canvas.toDataURL('image/jpeg', step.quality);
+              if (dataUrl.length <= MAX_BASE64_PER_PRODUCT) {
+                resolve(dataUrl);
+                return;
+              }
+            }
 
-      return url;
+            reject(new Error('Ukuran foto terlalu besar setelah dikompres untuk disimpan di AppState.'));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
     }
 
-    function previewLocalPhoto(productId, fileInput) {
+    async function handlePhotoSelected(productId, fileInput) {
       const file = fileInput && fileInput.files && fileInput.files[0];
       if (!file) return;
-      const imgEl = document.getElementById(`preview-${productId}`);
-      if (imgEl) {
-        imgEl.src = URL.createObjectURL(file);
-      }
-      setStatus(
-        `Preview lokal ${file.name} ditampilkan. Upload file ke folder Google Drive, lalu tempel link-nya ke kolom URL Foto dan klik Simpan Pricelist & Foto.`,
-        'info'
-      );
-    }
 
-    function onImageUrlBlur(productId) {
-      const input = document.getElementById(`image-${productId}`);
-      const preview = document.getElementById(`preview-${productId}`);
-      if (!input) return;
-      const normalized = normalizeDriveImageUrl(input.value);
-      input.value = normalized;
-      if (preview && normalized) {
-        preview.src = normalized;
+      try {
+        setStatus(`Mengompres foto ${file.name} untuk ${productId}...`, 'info');
+        const compressedBase64 = await compressFileToBase64(file);
+        pendingImages[productId] = compressedBase64;
+
+        const imgEl = document.getElementById(`preview-${productId}`);
+        if (imgEl) imgEl.src = compressedBase64;
+
+        const infoEl = document.getElementById(`photo-info-${productId}`);
+        if (infoEl) {
+          infoEl.textContent = `Siap disimpan (${Math.round(compressedBase64.length / 1024)} KB)`;
+        }
+        setStatus(`Foto ${file.name} siap. Klik "Simpan Pricelist & Foto" untuk menyimpan ke AppState.`, 'success');
+      } catch (err) {
+        setStatus(err.message, 'error');
       }
     }
 
@@ -204,22 +241,17 @@
       modal.classList.remove('flex');
     }
 
-    async function postAdminPayload(payload) {
-      const apiUrl = getApiUrl();
-      if (!apiUrl) {
-        throw new Error('API_URL belum dikonfigurasi di assets/js/config.js');
+    async function sendPost(payload) {
+      if (typeof postAdminPayload === 'function') {
+        return postAdminPayload(payload);
       }
+      const apiUrl = getApiUrl();
       const res = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
-      const text = await res.text();
-      try {
-        return JSON.parse(text);
-      } catch {
-        throw new Error('Respons Apps Script bukan JSON valid');
-      }
+      return res.json();
     }
 
     async function submitAuthModal() {
@@ -230,11 +262,11 @@
       }
       try {
         setStatus('Memverifikasi PIN Admin...', 'info');
-        const result = await postAdminPayload({ action: 'verifyAuth', password: pin });
+        const result = await sendPost({ action: 'verifyAuth', password: pin });
         if (result.status !== 'success') {
           throw new Error(result.message || 'PIN Admin salah');
         }
-        sessionStorage.setItem(PIN_STORAGE_KEY, pin);
+        setAdminPassword(pin);
         closeAuthModal();
         setStatus('PIN Admin terverifikasi.', 'success');
       } catch (err) {
@@ -270,28 +302,26 @@
       container.innerHTML = products.map((p) => {
         const id = escapeHtml(p.id);
         const prices = p.prices || {};
-        const imgSrc = normalizeDriveImageUrl(p.image || `assets/images/${p.id}.jpg`);
+        const imgSrc = pendingImages[p.id] || p.image || `assets/images/${p.id}.jpg`;
 
         return `
           <article class="bg-white border border-amber-200/80 rounded-2xl p-5 shadow-sm space-y-4">
             <div class="flex flex-col sm:flex-row gap-5">
-              <div class="w-full sm:w-40 shrink-0 space-y-2">
+              <div class="w-full sm:w-44 shrink-0 space-y-2">
                 <img
                   id="preview-${id}"
                   src="${escapeHtml(imgSrc)}"
                   alt="${escapeHtml(p.name)}"
-                  class="w-full h-40 object-cover rounded-xl border border-stone-200 bg-stone-100"
+                  class="w-full h-44 object-cover rounded-xl border border-stone-200 bg-stone-100"
                   onerror="this.src='assets/images/${id}.jpg'"
                 />
-                <label class="block">
-                  <span class="sr-only">Pilih foto lokal untuk preview</span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onchange="previewLocalPhoto('${id}', this)"
-                    class="block w-full text-xs text-stone-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-amber-900 file:text-white file:font-semibold hover:file:bg-amber-800 cursor-pointer"
-                  />
-                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onchange="handlePhotoSelected('${id}', this)"
+                  class="block w-full text-xs text-stone-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-amber-900 file:text-white file:font-semibold hover:file:bg-amber-800 cursor-pointer"
+                />
+                <p id="photo-info-${id}" class="text-[11px] text-stone-500">Tersimpan di AppState</p>
               </div>
 
               <div class="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -336,24 +366,12 @@
                   />
                 </div>
 
-                <div>
+                <div class="md:col-span-2">
                   <label class="block text-xs font-semibold text-stone-600 mb-1">Kategori</label>
                   <input
                     id="category-${id}"
                     type="text"
                     value="${escapeHtml(p.category || 'tea')}"
-                    class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label class="block text-xs font-semibold text-stone-600 mb-1">URL Foto (tempel link Google Drive)</label>
-                  <input
-                    id="image-${id}"
-                    type="text"
-                    value="${escapeHtml(p.image || '')}"
-                    onblur="onImageUrlBlur('${id}')"
-                    placeholder="https://drive.google.com/file/d/.../view"
                     class="w-full px-3 py-2 rounded-xl border border-stone-300 text-sm"
                   />
                 </div>
@@ -385,17 +403,16 @@
     }
 
     async function saveProduct(productId) {
-      let password = getAdminPassword();
+      const password = getAdminPassword();
       if (!password) {
         openAuthModal();
         setStatus('Masukkan PIN Admin terlebih dahulu sebelum menyimpan.', 'info');
         return;
       }
 
+      const cached = productsCache.find(item => item.id === productId) || {};
+      const finalImage = pendingImages[productId] || cached.image || `assets/images/${productId}.jpg`;
       const btn = document.getElementById(`save-btn-${productId}`);
-      const imageInput = document.getElementById(`image-${productId}`);
-      const normalizedImage = normalizeDriveImageUrl(imageInput ? imageInput.value : '');
-      if (imageInput) imageInput.value = normalizedImage;
 
       const payload = {
         action: 'updateProduct',
@@ -406,7 +423,7 @@
           category: document.getElementById(`category-${productId}`).value.trim() || 'tea',
           badge: document.getElementById(`badge-${productId}`).value.trim(),
           description: document.getElementById(`desc-${productId}`).value.trim(),
-          image: normalizedImage,
+          image: finalImage,
           prices: {
             250: document.getElementById(`price250-${productId}`).value,
             150: document.getElementById(`price150-${productId}`).value
@@ -419,14 +436,15 @@
           btn.disabled = true;
           btn.textContent = 'Menyimpan...';
         }
-        setStatus(`Menyimpan perubahan untuk ${productId}...`, 'info');
+        setStatus(`Menyimpan ${productId} ke AppState...`, 'info');
 
-        const result = await postAdminPayload(payload);
+        const result = await sendPost(payload);
         if (result.status !== 'success') {
           throw new Error(result.message || 'Gagal menyimpan produk');
         }
 
-        setStatus(`Produk ${productId} berhasil disimpan ke Google Sheets.`, 'success');
+        delete pendingImages[productId];
+        setStatus(`Produk ${productId} tersimpan ke AppState.`, 'success');
         await fetchAndRenderProducts();
       } catch (err) {
         setStatus(`Gagal menyimpan ${productId}: ${err.message}`, 'error');
@@ -445,8 +463,8 @@
         return;
       }
       try {
-        setStatus('Memuat data produk dari Google Sheets...', 'info');
-        const res = await fetch(`${apiUrl}?t=${Date.now()}`);
+        setStatus('Memuat data produk & AppState...', 'info');
+        const res = await fetch(`${apiUrl}?t=${Date.now()}`, { cache: 'no-store' });
         const data = await res.json();
         if (!Array.isArray(data)) {
           throw new Error(data.message || 'Format data produk tidak valid');
@@ -466,3 +484,4 @@
   </script>
 </body>
 </html>
+
