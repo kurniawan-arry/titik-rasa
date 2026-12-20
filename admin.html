@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Pricelist & Foto - Titik Rasa</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#FDFBF7', 100: '#F7F2EA', 200: '#EADBC8', 600: '#5C3A21', 700: '#3D2413', 800: '#26170B' },
+            terracotta: { DEFAULT: '#C86D51', hover: '#B55B3F' }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-brand-50 text-brand-800 min-h-screen p-3 sm:p-6 font-sans">
+  <div class="max-w-4xl mx-auto space-y-6">
+    <div class="bg-white rounded-2xl p-4 border border-brand-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sticky top-2 z-30 shadow-sm">
+      <div>
+        <h1 class="text-xl font-bold text-brand-700">Admin Titik Rasa</h1>
+        <p class="text-xs text-brand-600">Upload foto dari HP & ubah pricelist langsung</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <input type="password" id="admin-pin" placeholder="PIN Admin" class="px-3 py-2 rounded-xl border border-brand-200 text-sm w-32 bg-brand-50">
+        <button onclick="loadProducts()" class="bg-brand-100 hover:bg-brand-200 text-brand-800 px-3 py-2 rounded-xl text-xs font-semibold">Refresh</button>
+        <a href="index.html" class="bg-brand-600 text-white px-3 py-2 rounded-xl text-xs font-semibold">Lihat Web</a>
+      </div>
+    </div>
+
+    <div id="status-msg" class="hidden p-3 rounded-xl text-sm font-medium"></div>
+
+    <div class="bg-white rounded-2xl border border-brand-200 overflow-hidden">
+      <div class="px-4 py-3 bg-brand-100/70 border-b border-brand-200 text-xs font-bold uppercase tracking-wider text-brand-700">
+        Preview Pricelist Aktif
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs sm:text-sm text-left">
+          <thead class="bg-brand-600 text-white">
+            <tr>
+              <th class="py-2.5 px-4">Varian</th>
+              <th class="py-2.5 px-3 text-center">250 ml</th>
+              <th class="py-2.5 px-3 text-center">150 ml</th>
+            </tr>
+          </thead>
+          <tbody id="pricelist-preview" class="divide-y divide-brand-100"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="admin-list" class="space-y-4">Memuat data produk...</div>
+  </div>
+
+  <script src="assets/js/config.js"></script>
+  <script>
+    let products = [];
+
+    const rp = (n) => n === null || n === '' || Number.isNaN(Number(n))
+      ? '-'
+      : new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(Number(n));
+
+    function showStatus(msg, isError = false) {
+      const el = document.getElementById('status-msg');
+      el.textContent = msg;
+      el.className = `p-3 rounded-xl text-sm font-medium ${isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-800'}`;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 4500);
+    }
+
+    async function loadProducts() {
+      try {
+        products = await fetchLiveProducts();
+        renderPreview();
+        renderAdminList();
+      } catch (e) {
+        document.getElementById('admin-list').innerHTML = `<p class="text-red-600 text-sm">Gagal memuat data dari Apps Script.</p>`;
+      }
+    }
+
+    function renderPreview() {
+      document.getElementById('pricelist-preview').innerHTML = products.map(p => `
+        <tr>
+          <td class="py-2.5 px-4 font-semibold">${p.name}</td>
+          <td class="py-2.5 px-3 text-center">${rp(p.prices[250])}</td>
+          <td class="py-2.5 px-3 text-center">${rp(p.prices[150])}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderAdminList() {
+      document.getElementById('admin-list').innerHTML = products.map((p, idx) => `
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-brand-200 shadow-sm space-y-4">
+          <div class="flex items-center gap-4">
+            <img id="preview-img-${idx}" src="${p.image}" alt="${p.name}" class="w-20 h-20 rounded-xl object-cover bg-brand-100 border border-brand-200 shrink-0" onerror="this.src='https://placehold.co/150?text=Foto'">
+            <div class="flex-1 space-y-2">
+              <div class="font-bold text-brand-800">${p.name} <span class="text-xs font-normal text-brand-500">(${p.id})</span></div>
+              <label class="inline-flex items-center gap-2 bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer">
+                <span>Upload Foto dari HP</span>
+                <input type="file" accept="image/*" class="hidden" onchange="uploadPhoto(${idx}, this)">
+              </label>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+            <div>
+              <label class="text-xs font-bold text-brand-600">Nama Varian</label>
+              <input id="name-${idx}" value="${p.name}" class="w-full px-3 py-2 rounded-xl border border-brand-200">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-brand-600">Badge</label>
+              <input id="badge-${idx}" value="${p.badge || ''}" class="w-full px-3 py-2 rounded-xl border border-brand-200">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-brand-600">Harga 250 ml (Rp)</label>
+              <input type="number" id="p250-${idx}" value="${p.prices[250] ?? ''}" placeholder="Kosongkan jika tidak ada" class="w-full px-3 py-2 rounded-xl border border-brand-200">
+            </div>
+            <div>
+              <label class="text-xs font-bold text-brand-600">Harga 150 ml (Rp)</label>
+              <input type="number" id="p150-${idx}" value="${p.prices[150] ?? ''}" placeholder="Kosongkan jika tidak ada" class="w-full px-3 py-2 rounded-xl border border-brand-200">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="text-xs font-bold text-brand-600">URL Foto (otomatis terisi setelah upload)</label>
+              <input id="img-${idx}" value="${p.image}" oninput="document.getElementById('preview-img-${idx}').src = this.value" class="w-full px-3 py-2 rounded-xl border border-brand-200 text-xs">
+            </div>
+            <div class="sm:col-span-2">
+              <label class="text-xs font-bold text-brand-600">Deskripsi</label>
+              <input id="desc-${idx}" value="${p.description}" class="w-full px-3 py-2 rounded-xl border border-brand-200">
+            </div>
+          </div>
+
+          <div class="flex justify-end">
+            <button onclick="saveProduct(${idx})" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold">
+              Simpan Pricelist & Foto
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function compressImageToBase64(file, maxWidth = 900, quality = 0.8) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve(dataUrl.split(',')[1]);
+          };
+          img.onerror = reject;
+          img.src = e.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadPhoto(idx, inputEl) {
+      const pin = document.getElementById('admin-pin').value.trim();
+      const file = inputEl.files[0];
+      if (!file) return;
+      if (!pin) {
+        inputEl.value = '';
+        return showStatus('Masukkan PIN Admin dulu sebelum upload foto!', true);
+      }
+
+      showStatus(`Mengupload foto ${products[idx].name}...`);
+      try {
+        const base64 = await compressImageToBase64(file);
+        const result = await postAdminPayload({
+          action: 'uploadImage',
+          pin,
+          fileName: `${products[idx].id}-${Date.now()}.jpg`,
+          mimeType: 'image/jpeg',
+          base64
+        });
+        if (result.status === 'success') {
+          document.getElementById(`img-${idx}`).value = result.url;
+          document.getElementById(`preview-img-${idx}`).src = result.url;
+          showStatus('Foto terupload! Klik "Simpan Pricelist & Foto" untuk mengupdate katalog.');
+        } else {
+          showStatus(result.message, true);
+        }
+      } catch (err) {
+        showStatus('Gagal upload foto. Cek koneksi atau deployment Apps Script.', true);
+      } finally {
+        inputEl.value = '';
+      }
+    }
+
+    async function saveProduct(idx) {
+      const pin = document.getElementById('admin-pin').value.trim();
+      if (!pin) return showStatus('Masukkan PIN Admin terlebih dahulu!', true);
+
+      const p250Val = document.getElementById(`p250-${idx}`).value;
+      const p150Val = document.getElementById(`p150-${idx}`).value;
+
+      const updated = {
+        ...products[idx],
+        name: document.getElementById(`name-${idx}`).value.trim(),
+        badge: document.getElementById(`badge-${idx}`).value.trim(),
+        image: document.getElementById(`img-${idx}`).value.trim(),
+        description: document.getElementById(`desc-${idx}`).value.trim(),
+        prices: {
+          250: p250Val === '' ? null : Number(p250Val),
+          150: p150Val === '' ? null : Number(p150Val)
+        }
+      };
+
+      try {
+        const result = await postAdminPayload({ action: 'updateProduct', pin, product: updated });
+        if (result.status === 'success') {
+          products[idx] = updated;
+          renderPreview();
+          renderAdminList();
+          showStatus(`${updated.name} berhasil disimpan!`);
+        } else {
+          showStatus(result.message, true);
+        }
+      } catch (err) {
+        showStatus('Gagal menyimpan perubahan.', true);
+      }
+    }
+
+    loadProducts();
+  </script>
+</body>
+</html>
