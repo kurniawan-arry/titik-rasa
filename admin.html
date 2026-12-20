@@ -106,7 +106,9 @@
     let productsCache = [];
 
     function getApiUrl() {
-      const cfg = window.TITIK_RASA_CONFIG || {};
+      const cfg = (typeof TITIK_RASA_CONFIG !== 'undefined' && TITIK_RASA_CONFIG)
+       || window.TITIK_RASA_CONFIG
+       || {};
       return String(cfg.API_URL || cfg.apiUrl || '').trim();
     }
 
