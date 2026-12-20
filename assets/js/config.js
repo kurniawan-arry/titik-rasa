@@ -1,5 +1,5 @@
 const TITIK_RASA_CONFIG = {
-  API_URL: "https://script.google.com/macros/s/AKfycbxZJQf5gPAaEa35wo9Jqn_-rGwJwnpnXY4ddDtzhJcdfX5cI6pCUp5UbdQm-lUwchRxuA/exec"
+  API_URL: "https://script.google.com/macros/s/AKfycbx20iTdvBQRW57MEq3ym9i757x27V8CRAXhLXqhEaVzDoTdj5G4ZKREVxwsdC06Mqfouw/exec",
   AUTH_STORAGE_KEY: "titikrasa_admin_pw"
 };
 
@@ -17,6 +17,13 @@ async function postAdminPayload(payload) {
   });
   if (!res.ok) throw new Error("Gagal menghubungi server Apps Script");
   return res.json();
+}
+
+function withCacheBuster(url, token) {
+  if (!url) return "";
+  if (url.startsWith("blob:") || url.startsWith("data:")) return url;
+  const v = token || Date.now().toString().slice(-6);
+  return `${url}${url.includes("?") ? "&" : "?"}v=${encodeURIComponent(v)}`;
 }
 
 function getSavedAdminPassword() {

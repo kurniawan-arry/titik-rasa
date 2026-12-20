@@ -219,6 +219,7 @@
     ];
 
     let MENU_PRODUCTS = [...FALLBACK_PRODUCTS];
+    let imageCacheToken = Date.now().toString().slice(-6);
 
     const TOPPINGS = [
       { id: 'less-sugar', name: 'Less Sugar (Gula Lebih Sedikit)', price: 0 },
@@ -229,11 +230,18 @@
     let currentOrderMode = 'delivery';
     let activeCategory = 'all';
     let searchQuery = '';
-    
+
     let bundleActive = false;
     let freeShipping = false;
     let promoInputText = '';
     let customerName = '';
+
+    function getImgSrc(url) {
+      if (typeof withCacheBuster === 'function') {
+        return withCacheBuster(url, imageCacheToken);
+      }
+      return url;
+    }
 
     function normalizeLiveProducts(rawList) {
       if (!Array.isArray(rawList) || rawList.length === 0) return null;
@@ -268,6 +276,7 @@
           const liveData = await fetchLiveProducts();
           const normalized = normalizeLiveProducts(liveData);
           if (normalized) {
+            imageCacheToken = Date.now().toString().slice(-6);
             MENU_PRODUCTS = normalized;
             renderProducts();
             renderPricelistTable();
@@ -317,7 +326,7 @@
           <div class="bg-white rounded-3xl p-5 shadow-sm hover:shadow-md transition-all border border-brand-200/80 flex flex-col justify-between group">
             <div>
               <div class="relative overflow-hidden rounded-2xl mb-4 aspect-square bg-brand-100">
-                <img src="${item.image}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.src='https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=600&q=80'">
+                <img src="${getImgSrc(item.image)}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.src='https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=600&q=80'">
                 ${item.badge ? `<span class="absolute top-3 left-3 bg-terracotta text-white text-[10px] font-bold px-3 py-1 rounded-full uppercase tracking-wider">${item.badge}</span>` : ''}
               </div>
               <h3 class="font-serif font-bold text-xl text-brand-800 mb-1">${item.name}</h3>
@@ -445,7 +454,7 @@
       const item = window.currentModalItem;
       const selectedSize = document.querySelector('input[name="modal-size"]:checked').value;
       let price = item.prices[selectedSize];
-      
+
       const selectedToppings = document.querySelectorAll('.modal-topping:checked');
       selectedToppings.forEach(el => {
         price += parseInt(el.getAttribute('data-price')) || 0;
@@ -466,7 +475,7 @@
       const item = MENU_PRODUCTS.find(p => p.id === itemId);
       const selectedSize = document.querySelector('input[name="modal-size"]:checked').value;
       let price = item.prices[selectedSize];
-      
+
       const selectedToppingsElements = document.querySelectorAll('.modal-topping:checked');
       const selectedToppings = [];
       selectedToppingsElements.forEach(el => {
@@ -514,7 +523,7 @@
       if (bundleActive) {
         let eligible250Count = 0;
         let eligible250Subtotal = 0;
-        
+
         cart.forEach(i => {
           if (i.size === '250' && i.id !== 'cookies-latte' && i.id !== 'kopi-aren') {
             eligible250Count += i.quantity;
@@ -562,7 +571,7 @@
             </div>
           ` : cart.map(item => `
             <div class="flex gap-4 p-4 rounded-2xl bg-brand-50 border border-brand-200 items-center">
-              <img src="${item.image}" class="w-16 h-16 rounded-xl object-cover" onerror="this.src='https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=200&q=80'">
+              <img src="${getImgSrc(item.image)}" class="w-16 h-16 rounded-xl object-cover" onerror="this.src='https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=200&q=80'">
               <div class="flex-1">
                 <h4 class="font-bold text-sm text-brand-800">${item.name}</h4>
                 ${item.toppings.length > 0 ? `<p class="text-[11px] text-brand-500">${item.toppings.join(', ')}</p>` : ''}
@@ -619,10 +628,10 @@
     function applyPromo() {
       const codeText = document.getElementById('promo-input').value.trim().toUpperCase();
       promoInputText = codeText;
-      
+
       const hasTitikBaru = codeText.includes('TITIKBARU');
       const hasBebasOngkir = codeText.includes('BEBASONGKIR') || codeText.includes('GRATISONGKIR');
-      
+
       let feedback = [];
 
       if (hasTitikBaru) {
@@ -662,7 +671,7 @@
 
     function checkoutWhatsApp() {
       if (cart.length === 0) return;
-      
+
       const nameInput = document.getElementById('customer-name-input');
       if (nameInput) customerName = nameInput.value.trim();
 
@@ -678,7 +687,7 @@
       const deliveryFee = freeShipping ? 0 : baseDeliveryFee;
       const finalTotal = subtotal - discountAmount + deliveryFee;
       let cleanTotal = formatRupiah(finalTotal);
-      
+
       let promoSummary = [];
       if (bundleActive && discountAmount > 0) promoSummary.push(`Paket Bundling 5 Botol 250ml (-${formatRupiah(discountAmount)})`);
       if (freeShipping) promoSummary.push(`Bebas Ongkir (Rp 0)`);
@@ -689,7 +698,7 @@
         cart.map((item, idx) => `${idx + 1}. ${item.name} (x${item.quantity}) - ${formatRupiah(item.price * item.quantity)}`).join('\n') +
         (promoSummary.length > 0 ? `\n\n*Promo Digunakan:* ${promoSummary.join(', ')}` : '') +
         `\n\n*Total Bayar:* ${cleanTotal}\n\nMohon diproses ya kak. Terima kasih!`;
-      
+
       const encoded = encodeURIComponent(waMessage);
       const phone = "628561366948";
       window.open(`https://wa.me/${phone}?text=${encoded}`, '_blank');

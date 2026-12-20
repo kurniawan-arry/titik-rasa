@@ -25,7 +25,7 @@
     <form id="auth-form" onsubmit="handleUnlock(event)" class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-brand-200 space-y-4">
       <div>
         <h2 class="text-2xl font-bold text-brand-800">Masuk Admin</h2>
-        <p class="text-xs text-brand-500 mt-1">Masukkan password admin untuk mengakses pricelist & foto produk Titik Rasa.</p>
+        <p class="text-xs text-brand-500 mt-1">Masukkan password admin untuk mengakses pricelist & upload foto Titik Rasa.</p>
       </div>
       <div>
         <label for="gate-password" class="block text-xs font-bold uppercase tracking-wider text-brand-600 mb-1">Password Admin</label>
@@ -64,12 +64,12 @@
     </form>
   </div>
 
-  <!-- Workspace Admin (tersembunyi sebelum lolos verifikasi) -->
+  <!-- Workspace Admin -->
   <div id="admin-workspace" class="max-w-4xl mx-auto space-y-6 hidden">
     <div class="bg-white rounded-2xl p-4 border border-brand-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sticky top-2 z-30 shadow-sm">
       <div>
         <h1 class="text-xl font-bold text-brand-700">Admin Titik Rasa</h1>
-        <p class="text-xs text-brand-600">Siapkan foto untuk <code class="font-mono">assets/images/</code> & ubah pricelist langsung</p>
+        <p class="text-xs text-brand-600">Upload foto otomatis ke Google Drive & ubah pricelist langsung</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button onclick="lockAdmin()" class="bg-brand-100 hover:bg-brand-200 text-brand-800 px-3 py-2 rounded-xl text-xs font-semibold">Kunci</button>
@@ -105,6 +105,7 @@
   <script src="assets/js/config.js"></script>
   <script>
     let products = [];
+    let cacheVersion = Date.now().toString().slice(-6);
 
     const rp = (n) => n === null || n === '' || Number.isNaN(Number(n))
       ? '-'
@@ -184,6 +185,7 @@
 
     async function loadProducts() {
       try {
+        cacheVersion = Date.now().toString().slice(-6);
         products = await fetchLiveProducts();
         renderPreview();
         renderAdminList();
@@ -206,11 +208,11 @@
       document.getElementById('admin-list').innerHTML = products.map((p, idx) => `
         <div class="bg-white rounded-2xl p-4 sm:p-5 border border-brand-200 shadow-sm space-y-4">
           <div class="flex items-center gap-4">
-            <img id="preview-img-${idx}" src="${p.image}" alt="${p.name}" class="w-20 h-20 rounded-xl object-cover bg-brand-100 border border-brand-200 shrink-0" onerror="this.src='https://placehold.co/150?text=Foto'">
+            <img id="preview-img-${idx}" src="${withCacheBuster(p.image, cacheVersion)}" alt="${p.name}" class="w-20 h-20 rounded-xl object-cover bg-brand-100 border border-brand-200 shrink-0" onerror="this.src='https://placehold.co/150?text=Foto'">
             <div class="flex-1 space-y-2">
               <div class="font-bold text-brand-800">${p.name} <span class="text-xs font-normal text-brand-500">(${p.id})</span></div>
               <label class="inline-flex items-center gap-2 bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer">
-                <span>Pilih & Unduh JPG untuk assets/images/</span>
+                <span>Upload Foto ke Google Drive</span>
                 <input type="file" accept="image/*" class="hidden" onchange="uploadPhoto(${idx}, this)">
               </label>
             </div>
@@ -234,8 +236,8 @@
               <input type="number" id="p150-${idx}" value="${p.prices[150] ?? ''}" placeholder="Kosongkan jika tidak ada" class="w-full px-3 py-2 rounded-xl border border-brand-200">
             </div>
             <div class="sm:col-span-2">
-              <label class="text-xs font-bold text-brand-600">Path Foto (otomatis terisi assets/images/&lt;id&gt;.jpg)</label>
-              <input id="img-${idx}" value="${p.image}" oninput="document.getElementById('preview-img-${idx}').src = this.value" class="w-full px-3 py-2 rounded-xl border border-brand-200 text-xs">
+              <label class="text-xs font-bold text-brand-600">URL Foto (otomatis terisi setelah upload ke Drive)</label>
+              <input id="img-${idx}" value="${p.image}" oninput="document.getElementById('preview-img-${idx}').src = withCacheBuster(this.value, Date.now().toString().slice(-6))" class="w-full px-3 py-2 rounded-xl border border-brand-200 text-xs">
             </div>
             <div class="sm:col-span-2">
               <label class="text-xs font-bold text-brand-600">Deskripsi</label>
@@ -252,7 +254,7 @@
       `).join('');
     }
 
-    function compressImageToBlob(file, maxWidth = 900, quality = 0.8) {
+    function compressImageToBase64(file, maxWidth = 900, quality = 0.8) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (e) => {
@@ -264,10 +266,8 @@
             canvas.height = Math.round(img.height * scale);
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            canvas.toBlob((blob) => {
-              if (!blob) return reject(new Error('Gagal kompres gambar'));
-              resolve(blob);
-            }, 'image/jpeg', quality);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve(dataUrl.split(',')[1]);
           };
           img.onerror = reject;
           img.src = e.target.result;
@@ -278,29 +278,35 @@
     }
 
     async function uploadPhoto(idx, inputEl) {
+      const password = getSavedAdminPassword();
       const file = inputEl.files[0];
       if (!file) return;
+      if (!password) {
+        inputEl.value = '';
+        lockAdmin();
+        return showStatus('Sesi admin habis. Silakan masuk ulang.', true);
+      }
 
-      const productId = products[idx].id;
-      const fileName = `${productId}.jpg`;
-      const localPath = `assets/images/${fileName}`;
-
+      showStatus(`Mengupload foto ${products[idx].name} ke Google Drive...`);
       try {
-        const blob = await compressImageToBlob(file);
-        const objectUrl = URL.createObjectURL(blob);
-        const dlLink = document.createElement('a');
-        dlLink.href = objectUrl;
-        dlLink.download = fileName;
-        document.body.appendChild(dlLink);
-        dlLink.click();
-        dlLink.remove();
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
-
-        document.getElementById(`img-${idx}`).value = localPath;
-        document.getElementById(`preview-img-${idx}`).src = objectUrl;
-        showStatus(`File ${fileName} diunduh. Pindahkan ke assets/images/ lalu klik "Simpan Pricelist & Foto".`);
+        const base64 = await compressImageToBase64(file);
+        const result = await postAdminPayload({
+          action: 'uploadImage',
+          password,
+          fileName: `${products[idx].id}-${Date.now()}.jpg`,
+          mimeType: 'image/jpeg',
+          base64
+        });
+        if (result.status === 'success') {
+          cacheVersion = Date.now().toString().slice(-6);
+          document.getElementById(`img-${idx}`).value = result.url;
+          document.getElementById(`preview-img-${idx}`).src = withCacheBuster(result.url, cacheVersion);
+          showStatus('Foto terupload ke Google Drive! Klik "Simpan Pricelist & Foto" untuk mengupdate katalog.');
+        } else {
+          showStatus(result.message || 'Gagal upload foto.', true);
+        }
       } catch (err) {
-        showStatus('Gagal memproses foto.', true);
+        showStatus('Gagal upload foto. Cek koneksi atau deployment Apps Script.', true);
       } finally {
         inputEl.value = '';
       }
@@ -331,12 +337,13 @@
       try {
         const result = await postAdminPayload({ action: 'updateProduct', password, product: updated });
         if (result.status === 'success') {
+          cacheVersion = Date.now().toString().slice(-6);
           products[idx] = updated;
           renderPreview();
           renderAdminList();
           showStatus(`${updated.name} berhasil disimpan!`);
         } else {
-          showStatus(result.message, true);
+          showStatus(result.message || 'Gagal menyimpan perubahan.', true);
         }
       } catch (err) {
         showStatus('Gagal menyimpan perubahan.', true);
