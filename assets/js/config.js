@@ -1,5 +1,5 @@
 const TITIK_RASA_CONFIG = {
-  API_URL: "https://script.google.com/macros/s/AKfycbw_ysSzE_DS7ollFocyfsBfuA871o-4a-9y6xYZhyOaDfIvMJH1_-MSd-T_7vEqxp8/exec",
+  API_URL: "https://script.google.com/macros/s/AKfycbyaANLOlphOfh8v2VVwK7o9XGBkyyLUnLc9BX2z1h3bwELAYyPb5S22UcL3BNgNWz_4/exec",
   AUTH_STORAGE_KEY: "titikrasa_admin_pw"
 };
 
