@@ -8,7 +8,8 @@
   <script src="assets/js/config.js"></script>
 </head>
 <body class="bg-amber-50/50 text-stone-800 min-h-screen">
-  <div class="max-w-5xl mx-auto px-4 py-6 space-y-6">
+  <!-- Konten utama dikunci sampai PIN terverifikasi -->
+  <main id="admin-shell" class="hidden max-w-5xl mx-auto px-4 py-6 space-y-6">
     <!-- Header -->
     <header class="bg-white border border-amber-200/80 rounded-2xl p-5 shadow-sm flex flex-wrap items-center justify-between gap-4">
       <div>
@@ -20,7 +21,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          onclick="openAuthModal()"
+          onclick="lockAdminSession()"
           class="px-3.5 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-100 text-sm font-medium"
         >
           PIN / Kunci
@@ -69,33 +70,40 @@
 
     <!-- Daftar Form Produk -->
     <section id="products-container" class="space-y-4"></section>
-  </div>
+  </main>
 
   <!-- Modal PIN Admin -->
-  <div id="auth-modal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
-    <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl">
-      <h2 class="text-lg font-bold text-stone-900">Verifikasi PIN Admin</h2>
-      <p class="text-sm text-stone-600">Masukkan PIN/password admin untuk menyimpan perubahan ke Google Sheets.</p>
+  <div id="auth-modal" class="fixed inset-0 bg-stone-950/75 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-xl border border-amber-200">
+      <div>
+        <h2 class="text-lg font-bold text-stone-900">Verifikasi PIN Admin</h2>
+        <p class="text-sm text-stone-600 mt-1">
+          Masukkan PIN/password admin untuk membuka halaman dan menyimpan perubahan ke Google Sheets.
+        </p>
+      </div>
       <input
         id="auth-pin-input"
         type="password"
         placeholder="Masukkan PIN Admin"
         class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:outline-none focus:ring-2 focus:ring-amber-700"
       />
+      <p id="auth-error-text" class="text-xs font-medium text-red-700 min-h-[1rem]"></p>
       <div class="flex justify-end gap-2">
         <button
+          id="auth-cancel-btn"
           type="button"
           onclick="closeAuthModal()"
-          class="px-4 py-2 rounded-xl border border-stone-300 text-sm font-medium"
+          class="hidden px-4 py-2 rounded-xl border border-stone-300 text-sm font-medium"
         >
           Batal
         </button>
         <button
+          id="auth-submit-btn"
           type="button"
           onclick="submitAuthModal()"
-          class="px-4 py-2 rounded-xl bg-amber-900 text-white text-sm font-semibold"
+          class="px-4 py-2 rounded-xl bg-amber-900 hover:bg-amber-800 text-white text-sm font-semibold"
         >
-          Simpan PIN
+          Masuk &amp; Verifikasi
         </button>
       </div>
     </div>
@@ -103,9 +111,11 @@
 
   <script>
     const PIN_STORAGE_KEY = 'titik_rasa_admin_pin';
-    const MAX_BASE64_PER_PRODUCT = 38000; // aman untuk 6 produk dalam 1 sel AppState (< 49.000 chars)
+    const MAX_BASE64_PER_PRODUCT = 38000;
     let productsCache = [];
-    const pendingImages = {}; // { [productId]: 'data:image/jpeg;base64,...' }
+    const pendingImages = {};
+    let isUnlocked = false;
+    let requireLockModal = true;
 
     function getApiUrl() {
       const cfg = (typeof TITIK_RASA_CONFIG !== 'undefined' && TITIK_RASA_CONFIG)
@@ -128,8 +138,56 @@
       sessionStorage.setItem(PIN_STORAGE_KEY, pw);
     }
 
+    function applyLockState(unlocked) {
+      isUnlocked = unlocked;
+      const shell = document.getElementById('admin-shell');
+      const cancelBtn = document.getElementById('auth-cancel-btn');
+      if (shell) {
+        shell.classList.toggle('hidden', !unlocked);
+      }
+      if (cancelBtn) {
+        cancelBtn.classList.toggle('hidden', requireLockModal && !unlocked);
+      }
+    }
+
+    function openAuthModal(forceLock = false) {
+      requireLockModal = forceLock;
+      const modal = document.getElementById('auth-modal');
+      const input = document.getElementById('auth-pin-input');
+      const errEl = document.getElementById('auth-error-text');
+      if (errEl) errEl.textContent = '';
+      input.value = forceLock ? '' : getAdminPassword();
+      applyLockState(isUnlocked && !forceLock);
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeAuthModal() {
+      if (requireLockModal && !isUnlocked) return;
+      const modal = document.getElementById('auth-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function lockAdminSession() {
+      if (typeof clearAdminPassword === 'function') {
+        clearAdminPassword();
+      }
+      sessionStorage.removeItem(PIN_STORAGE_KEY);
+      productsCache = [];
+      Object.keys(pendingImages).forEach((k) => delete pendingImages[k]);
+      const tbody = document.getElementById('pricelist-preview-body');
+      const container = document.getElementById('products-container');
+      if (tbody) tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-4 text-center text-stone-500">Terkunci</td></tr>';
+      if (container) container.innerHTML = '';
+      applyLockState(false);
+      openAuthModal(true);
+    }
+
     function setStatus(message, type = 'info') {
       const el = document.getElementById('status-banner');
+      if (!el) return;
       if (!message) {
         el.className = 'hidden rounded-xl px-4 py-3 text-sm font-medium border';
         el.textContent = '';
@@ -229,26 +287,14 @@
       }
     }
 
-    function openAuthModal() {
-      const modal = document.getElementById('auth-modal');
-      const input = document.getElementById('auth-pin-input');
-      input.value = getAdminPassword();
-      modal.classList.remove('hidden');
-      modal.classList.add('flex');
-      input.focus();
-    }
-
-    function closeAuthModal() {
-      const modal = document.getElementById('auth-modal');
-      modal.classList.add('hidden');
-      modal.classList.remove('flex');
-    }
-
     async function sendPost(payload) {
       if (typeof postAdminPayload === 'function') {
         return postAdminPayload(payload);
       }
       const apiUrl = getApiUrl();
+      if (!apiUrl) {
+        throw new Error('API_URL kosong pada assets/js/config.js');
+      }
       const res = await fetch(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -258,22 +304,43 @@
     }
 
     async function submitAuthModal() {
-      const pin = document.getElementById('auth-pin-input').value.trim();
+      const pinInput = document.getElementById('auth-pin-input');
+      const submitBtn = document.getElementById('auth-submit-btn');
+      const errEl = document.getElementById('auth-error-text');
+      const pin = (pinInput ? pinInput.value : '').trim();
+
       if (!pin) {
-        setStatus('PIN Admin tidak boleh kosong.', 'error');
+        if (errEl) errEl.textContent = 'PIN Admin wajib diisi untuk masuk.';
         return;
       }
+
       try {
-        setStatus('Memverifikasi PIN Admin...', 'info');
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Memverifikasi...';
+        }
+        if (errEl) errEl.textContent = '';
+
         const result = await sendPost({ action: 'verifyAuth', password: pin });
         if (result.status !== 'success') {
           throw new Error(result.message || 'PIN Admin salah');
         }
+
         setAdminPassword(pin);
+        requireLockModal = false;
+        isUnlocked = true;
         closeAuthModal();
+        applyLockState(true);
         setStatus('PIN Admin terverifikasi.', 'success');
+        await fetchAndRenderProducts();
       } catch (err) {
-        setStatus(`Verifikasi gagal: ${err.message}`, 'error');
+        if (errEl) errEl.textContent = `Verifikasi gagal: ${err.message}`;
+        applyLockState(false);
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Masuk & Verifikasi';
+        }
       }
     }
 
@@ -316,7 +383,7 @@
                   src="${escapeHtml(imgSrc)}"
                   alt="${escapeHtml(p.name)}"
                   class="w-full h-44 object-cover rounded-xl border border-stone-200 bg-stone-100"
-                  onerror="this.src='assets/images/${id}.jpg'"
+                  onerror="this.onerror=null;this.src='assets/images/${id}.jpg'"
                 />
                 <input
                   type="file"
@@ -406,10 +473,14 @@
     }
 
     async function saveProduct(productId) {
+      if (!isUnlocked) {
+        lockAdminSession();
+        return;
+      }
+
       const password = getAdminPassword();
       if (!password) {
-        openAuthModal();
-        setStatus('Masukkan PIN Admin terlebih dahulu sebelum menyimpan.', 'info');
+        lockAdminSession();
         return;
       }
 
@@ -460,6 +531,7 @@
     }
 
     async function fetchAndRenderProducts() {
+      if (!isUnlocked) return;
       const apiUrl = getApiUrl();
       if (!apiUrl) {
         setStatus('API_URL kosong pada assets/js/config.js.', 'error');
@@ -481,10 +553,35 @@
       }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
-      fetchAndRenderProducts();
+    document.addEventListener('DOMContentLoaded', async () => {
+      const pinInput = document.getElementById('auth-pin-input');
+      if (pinInput) {
+        pinInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitAuthModal();
+          }
+        });
+      }
+
+      const savedPin = getAdminPassword();
+      if (!savedPin) {
+        lockAdminSession();
+        return;
+      }
+
+      try {
+        const result = await sendPost({ action: 'verifyAuth', password: savedPin });
+        if (result.status !== 'success') {
+          throw new Error(result.message || 'Sesi tidak valid');
+        }
+        requireLockModal = false;
+        applyLockState(true);
+        await fetchAndRenderProducts();
+      } catch {
+        lockAdminSession();
+      }
     });
   </script>
 </body>
 </html>
-
