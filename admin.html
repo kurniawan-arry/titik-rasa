@@ -106,10 +106,21 @@
   <script>
     let products = [];
     let cacheVersion = Date.now().toString().slice(-6);
+    let savingProductIdx = null;
+    const uploadingProductIndices = new Set();
 
     const rp = (n) => n === null || n === '' || Number.isNaN(Number(n))
       ? '-'
       : new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(Number(n));
+
+    function escapeAttr(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
 
     function showStatus(msg, isError = false) {
       const el = document.getElementById('status-msg');
@@ -164,14 +175,14 @@
 
       try {
         const result = await postAdminPayload({ action: 'verifyAuth', password });
-        if (result.status === 'success') {
+        if (result && result.status === 'success') {
           saveAdminPassword(password);
           document.getElementById('gate-password').value = '';
           setGatePasswordVisibility(false);
           setUnlockedUI(true);
           await loadProducts();
         } else {
-          errEl.textContent = result.message || 'Password salah.';
+          errEl.textContent = (result && result.message) || 'Password salah.';
           errEl.classList.remove('hidden');
         }
       } catch (err) {
@@ -186,7 +197,8 @@
     async function loadProducts() {
       try {
         cacheVersion = Date.now().toString().slice(-6);
-        products = await fetchLiveProducts();
+        const data = await fetchLiveProducts();
+        products = Array.isArray(data) ? data : [];
         renderPreview();
         renderAdminList();
       } catch (e) {
@@ -197,9 +209,9 @@
     function renderPreview() {
       document.getElementById('pricelist-preview').innerHTML = products.map(p => `
         <tr>
-          <td class="py-2.5 px-4 font-semibold">${p.name}</td>
-          <td class="py-2.5 px-3 text-center">${rp(p.prices[250])}</td>
-          <td class="py-2.5 px-3 text-center">${rp(p.prices[150])}</td>
+          <td class="py-2.5 px-4 font-semibold">${escapeAttr(p.name)}</td>
+          <td class="py-2.5 px-3 text-center">${rp(p.prices && p.prices[250])}</td>
+          <td class="py-2.5 px-3 text-center">${rp(p.prices && p.prices[150])}</td>
         </tr>
       `).join('');
     }
@@ -208,11 +220,11 @@
       document.getElementById('admin-list').innerHTML = products.map((p, idx) => `
         <div class="bg-white rounded-2xl p-4 sm:p-5 border border-brand-200 shadow-sm space-y-4">
           <div class="flex items-center gap-4">
-            <img id="preview-img-${idx}" src="${withCacheBuster(p.image, cacheVersion)}" alt="${p.name}" class="w-20 h-20 rounded-xl object-cover bg-brand-100 border border-brand-200 shrink-0" onerror="this.src='https://placehold.co/150?text=Foto'">
+            <img id="preview-img-${idx}" src="${escapeAttr(withCacheBuster(p.image, cacheVersion))}" alt="${escapeAttr(p.name)}" class="w-20 h-20 rounded-xl object-cover bg-brand-100 border border-brand-200 shrink-0" onerror="this.src='https://placehold.co/150?text=Foto'">
             <div class="flex-1 space-y-2">
-              <div class="font-bold text-brand-800">${p.name} <span class="text-xs font-normal text-brand-500">(${p.id})</span></div>
-              <label class="inline-flex items-center gap-2 bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer">
-                <span>Upload Foto ke Google Drive</span>
+              <div class="font-bold text-brand-800">${escapeAttr(p.name)} <span class="text-xs font-normal text-brand-500">(${escapeAttr(p.id)})</span></div>
+              <label id="upload-label-${idx}" class="inline-flex items-center gap-2 bg-terracotta hover:bg-terracotta-hover text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer">
+                <span id="upload-text-${idx}">Upload Foto ke Google Drive</span>
                 <input type="file" accept="image/*" class="hidden" onchange="uploadPhoto(${idx}, this)">
               </label>
             </div>
@@ -221,37 +233,48 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
             <div>
               <label class="text-xs font-bold text-brand-600">Nama Varian</label>
-              <input id="name-${idx}" value="${p.name}" class="w-full px-3 py-2 rounded-xl border border-brand-200">
+              <input id="name-${idx}" value="${escapeAttr(p.name)}" class="w-full px-3 py-2 rounded-xl border border-brand-200">
             </div>
             <div>
               <label class="text-xs font-bold text-brand-600">Badge</label>
-              <input id="badge-${idx}" value="${p.badge || ''}" class="w-full px-3 py-2 rounded-xl border border-brand-200">
+              <input id="badge-${idx}" value="${escapeAttr(p.badge || '')}" class="w-full px-3 py-2 rounded-xl border border-brand-200">
             </div>
             <div>
               <label class="text-xs font-bold text-brand-600">Harga 250 ml (Rp)</label>
-              <input type="number" id="p250-${idx}" value="${p.prices[250] ?? ''}" placeholder="Kosongkan jika tidak ada" class="w-full px-3 py-2 rounded-xl border border-brand-200">
+              <input type="number" id="p250-${idx}" value="${p.prices && p.prices[250] != null ? escapeAttr(p.prices[250]) : ''}" placeholder="Kosongkan jika tidak ada" class="w-full px-3 py-2 rounded-xl border border-brand-200">
             </div>
             <div>
               <label class="text-xs font-bold text-brand-600">Harga 150 ml (Rp)</label>
-              <input type="number" id="p150-${idx}" value="${p.prices[150] ?? ''}" placeholder="Kosongkan jika tidak ada" class="w-full px-3 py-2 rounded-xl border border-brand-200">
+              <input type="number" id="p150-${idx}" value="${p.prices && p.prices[150] != null ? escapeAttr(p.prices[150]) : ''}" placeholder="Kosongkan jika tidak ada" class="w-full px-3 py-2 rounded-xl border border-brand-200">
             </div>
             <div class="sm:col-span-2">
               <label class="text-xs font-bold text-brand-600">URL Foto (otomatis terisi setelah upload ke Drive)</label>
-              <input id="img-${idx}" value="${p.image}" oninput="document.getElementById('preview-img-${idx}').src = withCacheBuster(this.value, Date.now().toString().slice(-6))" class="w-full px-3 py-2 rounded-xl border border-brand-200 text-xs">
+              <input id="img-${idx}" value="${escapeAttr(p.image || '')}" oninput="syncImagePreview(${idx}, this.value)" class="w-full px-3 py-2 rounded-xl border border-brand-200 text-xs">
             </div>
             <div class="sm:col-span-2">
               <label class="text-xs font-bold text-brand-600">Deskripsi</label>
-              <input id="desc-${idx}" value="${p.description}" class="w-full px-3 py-2 rounded-xl border border-brand-200">
+              <input id="desc-${idx}" value="${escapeAttr(p.description || '')}" class="w-full px-3 py-2 rounded-xl border border-brand-200">
             </div>
           </div>
 
           <div class="flex justify-end">
-            <button onclick="saveProduct(${idx})" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold">
+            <button id="save-btn-${idx}" onclick="saveProduct(${idx})" class="w-full sm:w-auto bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold">
               Simpan Pricelist & Foto
             </button>
           </div>
         </div>
       `).join('');
+    }
+
+    function syncImagePreview(idx, rawUrl) {
+      const cleaned = String(rawUrl || '').trim();
+      if (products[idx]) {
+        products[idx].image = cleaned;
+      }
+      const preview = document.getElementById(`preview-img-${idx}`);
+      if (preview && cleaned) {
+        preview.src = withCacheBuster(cleaned, Date.now().toString().slice(-6));
+      }
     }
 
     function compressImageToBase64(file, maxWidth = 900, quality = 0.8) {
@@ -267,66 +290,105 @@
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
             const dataUrl = canvas.toDataURL('image/jpeg', quality);
-            resolve(dataUrl.split(',')[1]);
+            const parts = dataUrl.split(',');
+            if (!parts[1]) return reject(new Error('Gagal mengonversi gambar ke base64.'));
+            resolve(parts[1]);
           };
-          img.onerror = reject;
+          img.onerror = () => reject(new Error('Gagal memuat gambar untuk dikompres.'));
           img.src = e.target.result;
         };
-        reader.onerror = reject;
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
         reader.readAsDataURL(file);
       });
     }
 
     async function uploadPhoto(idx, inputEl) {
       const password = getSavedAdminPassword();
-      const file = inputEl.files[0];
+      const file = inputEl && inputEl.files && inputEl.files[0];
       if (!file) return;
+
       if (!password) {
         inputEl.value = '';
         lockAdmin();
         return showStatus('Sesi admin habis. Silakan masuk ulang.', true);
       }
 
-      showStatus(`Mengupload foto ${products[idx].name} ke Google Drive...`);
+      const product = products[idx];
+      if (!product) return;
+
+      const uploadText = document.getElementById(`upload-text-${idx}`);
+      const uploadLabel = document.getElementById(`upload-label-${idx}`);
+      uploadingProductIndices.add(idx);
+      if (uploadText) uploadText.textContent = 'Mengupload...';
+      if (uploadLabel) uploadLabel.classList.add('opacity-60', 'pointer-events-none');
+
+      showStatus(`Mengupload foto ${product.name} ke Google Drive...`);
+
       try {
         const base64 = await compressImageToBase64(file);
         const result = await postAdminPayload({
           action: 'uploadImage',
           password,
-          fileName: `${products[idx].id}-${Date.now()}.jpg`,
+          fileName: `${product.id}-${Date.now()}.jpg`,
           mimeType: 'image/jpeg',
           base64
         });
-        if (result.status === 'success') {
-          cacheVersion = Date.now().toString().slice(-6);
-          document.getElementById(`img-${idx}`).value = result.url;
-          document.getElementById(`preview-img-${idx}`).src = withCacheBuster(result.url, cacheVersion);
-          showStatus('Foto terupload ke Google Drive! Klik "Simpan Pricelist & Foto" untuk mengupdate katalog.');
-        } else {
-          showStatus(result.message || 'Gagal upload foto.', true);
+
+        if (!result || result.status !== 'success' || !result.url) {
+          throw new Error((result && result.message) || 'Upload ke Google Drive tidak mengembalikan URL.');
         }
+
+        const driveUrl = String(result.url).trim();
+        cacheVersion = Date.now().toString().slice(-6);
+
+        products[idx].image = driveUrl;
+        const imgInput = document.getElementById(`img-${idx}`);
+        const previewImg = document.getElementById(`preview-img-${idx}`);
+        if (imgInput) imgInput.value = driveUrl;
+        if (previewImg) previewImg.src = withCacheBuster(driveUrl, cacheVersion);
+
+        showStatus('Foto terupload ke Google Drive. Menyimpan URL ke Google Sheet...');
+        await saveProduct(idx, { overrideImageUrl: driveUrl, skipRerender: true });
       } catch (err) {
-        showStatus('Gagal upload foto. Cek koneksi atau deployment Apps Script.', true);
+        console.error('uploadPhoto error:', err);
+        showStatus(err.message || 'Gagal upload foto. Cek koneksi atau deployment Apps Script.', true);
       } finally {
-        inputEl.value = '';
+        uploadingProductIndices.delete(idx);
+        if (inputEl) inputEl.value = '';
+        const currentText = document.getElementById(`upload-text-${idx}`);
+        const currentLabel = document.getElementById(`upload-label-${idx}`);
+        if (currentText) currentText.textContent = 'Upload Foto ke Google Drive';
+        if (currentLabel) currentLabel.classList.remove('opacity-60', 'pointer-events-none');
       }
     }
 
-    async function saveProduct(idx) {
+    async function saveProduct(idx, opts = {}) {
+      if (savingProductIdx === idx) return;
       const password = getSavedAdminPassword();
       if (!password) {
         lockAdmin();
         return showStatus('Sesi admin habis. Silakan masuk ulang.', true);
       }
 
+      const current = products[idx];
+      if (!current) return;
+
+      const imgInput = document.getElementById(`img-${idx}`);
+      const resolvedImage = String(
+        opts.overrideImageUrl ||
+        (imgInput && imgInput.value.trim()) ||
+        current.image ||
+        ''
+      ).trim();
+
       const p250Val = document.getElementById(`p250-${idx}`).value;
       const p150Val = document.getElementById(`p150-${idx}`).value;
 
       const updated = {
-        ...products[idx],
+        ...current,
         name: document.getElementById(`name-${idx}`).value.trim(),
         badge: document.getElementById(`badge-${idx}`).value.trim(),
-        image: document.getElementById(`img-${idx}`).value.trim(),
+        image: resolvedImage,
         description: document.getElementById(`desc-${idx}`).value.trim(),
         prices: {
           250: p250Val === '' ? null : Number(p250Val),
@@ -334,19 +396,48 @@
         }
       };
 
+      const saveBtn = document.getElementById(`save-btn-${idx}`);
+      savingProductIdx = idx;
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Menyimpan...';
+      }
+
       try {
-        const result = await postAdminPayload({ action: 'updateProduct', password, product: updated });
-        if (result.status === 'success') {
-          cacheVersion = Date.now().toString().slice(-6);
-          products[idx] = updated;
-          renderPreview();
-          renderAdminList();
-          showStatus(`${updated.name} berhasil disimpan!`);
-        } else {
-          showStatus(result.message || 'Gagal menyimpan perubahan.', true);
+        const result = await postAdminPayload({
+          action: 'updateProduct',
+          password,
+          product: updated
+        });
+
+        if (!result || result.status !== 'success') {
+          throw new Error((result && result.message) || 'Gagal menyimpan perubahan ke Google Sheet.');
         }
+
+        cacheVersion = Date.now().toString().slice(-6);
+        products[idx] = updated;
+        if (imgInput) imgInput.value = updated.image;
+
+        const previewImg = document.getElementById(`preview-img-${idx}`);
+        if (previewImg && updated.image) {
+          previewImg.src = withCacheBuster(updated.image, cacheVersion);
+        }
+
+        renderPreview();
+        if (!opts.skipRerender) {
+          renderAdminList();
+        }
+        showStatus(`${updated.name} berhasil disimpan ke Google Sheet!`);
       } catch (err) {
-        showStatus('Gagal menyimpan perubahan.', true);
+        console.error('saveProduct error:', err);
+        showStatus(err.message || 'Gagal menyimpan perubahan.', true);
+      } finally {
+        savingProductIdx = null;
+        const currentBtn = document.getElementById(`save-btn-${idx}`);
+        if (currentBtn) {
+          currentBtn.disabled = false;
+          currentBtn.textContent = 'Simpan Pricelist & Foto';
+        }
       }
     }
 
@@ -358,7 +449,7 @@
       }
       try {
         const res = await postAdminPayload({ action: 'verifyAuth', password: savedPw });
-        if (res.status === 'success') {
+        if (res && res.status === 'success') {
           setUnlockedUI(true);
           await loadProducts();
         } else {
