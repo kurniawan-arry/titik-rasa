@@ -1,5 +1,6 @@
 const TITIK_RASA_CONFIG = {
-  API_URL: "https://script.google.com/macros/s/AKfycbwi0u3QnqlNXc1E7KXfSvBPJALeXVX_JL1dI17bk5g_pjlpU0T8BpbXcUEBvCT9B5Wsrw/exec"
+  API_URL: "https://script.google.com/macros/s/AKfycbyRozp_wAtONgMnPbvnY5nhNC5-C6rIx1KvzPfBXB-PJvCpOm4LCgBUDGt03W2J8IpHaA/exec",
+  AUTH_STORAGE_KEY: "titikrasa_admin_pw"
 };
 
 async function fetchLiveProducts() {
@@ -14,5 +15,18 @@ async function postAdminPayload(payload) {
     headers: { "Content-Type": "text/plain;charset=utf-8" },
     body: JSON.stringify(payload)
   });
+  if (!res.ok) throw new Error("Gagal menghubungi server Apps Script");
   return res.json();
+}
+
+function getSavedAdminPassword() {
+  return sessionStorage.getItem(TITIK_RASA_CONFIG.AUTH_STORAGE_KEY) || "";
+}
+
+function saveAdminPassword(password) {
+  sessionStorage.setItem(TITIK_RASA_CONFIG.AUTH_STORAGE_KEY, password);
+}
+
+function clearAdminPassword() {
+  sessionStorage.removeItem(TITIK_RASA_CONFIG.AUTH_STORAGE_KEY);
 }

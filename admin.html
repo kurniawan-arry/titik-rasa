@@ -10,7 +10,7 @@
       theme: {
         extend: {
           colors: {
-            brand: { 50: '#FDFBF7', 100: '#F7F2EA', 200: '#EADBC8', 600: '#5C3A21', 700: '#3D2413', 800: '#26170B' },
+            brand: { 50: '#FDFBF7', 100: '#F7F2EA', 200: '#EADBC8', 600: '#5C3A21', 700: '#3D2413', 800: '#26170B', 900: '#140C05' },
             terracotta: { DEFAULT: '#C86D51', hover: '#B55B3F' }
           }
         }
@@ -19,14 +19,35 @@
   </script>
 </head>
 <body class="bg-brand-50 text-brand-800 min-h-screen p-3 sm:p-6 font-sans">
-  <div class="max-w-4xl mx-auto space-y-6">
+
+  <!-- Overlay Login Password -->
+  <div id="auth-gate" class="fixed inset-0 z-50 bg-brand-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <form id="auth-form" onsubmit="handleUnlock(event)" class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-brand-200 space-y-4">
+      <div>
+        <h2 class="text-2xl font-bold text-brand-800">Masuk Admin</h2>
+        <p class="text-xs text-brand-500 mt-1">Masukkan password admin untuk mengakses pricelist & upload foto Titik Rasa.</p>
+      </div>
+      <div>
+        <label class="block text-xs font-bold uppercase tracking-wider text-brand-600 mb-1">Password Admin</label>
+        <input type="password" id="gate-password" required autocomplete="current-password" placeholder="••••••••" class="w-full px-4 py-3 rounded-xl border border-brand-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+      </div>
+      <p id="gate-error" class="text-xs text-red-600 hidden"></p>
+      <button type="submit" id="gate-submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white py-3 rounded-xl text-sm font-semibold">
+        Buka Panel Admin
+      </button>
+      <a href="index.html" class="block text-center text-xs text-brand-500 hover:text-brand-800">Kembali ke Katalog</a>
+    </form>
+  </div>
+
+  <!-- Workspace Admin (tersembunyi sebelum lolos verifikasi) -->
+  <div id="admin-workspace" class="max-w-4xl mx-auto space-y-6 hidden">
     <div class="bg-white rounded-2xl p-4 border border-brand-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sticky top-2 z-30 shadow-sm">
       <div>
         <h1 class="text-xl font-bold text-brand-700">Admin Titik Rasa</h1>
         <p class="text-xs text-brand-600">Upload foto dari HP & ubah pricelist langsung</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <input type="password" id="admin-pin" placeholder="PIN Admin" class="px-3 py-2 rounded-xl border border-brand-200 text-sm w-32 bg-brand-50">
+        <button onclick="lockAdmin()" class="bg-brand-100 hover:bg-brand-200 text-brand-800 px-3 py-2 rounded-xl text-xs font-semibold">Kunci</button>
         <button onclick="loadProducts()" class="bg-brand-100 hover:bg-brand-200 text-brand-800 px-3 py-2 rounded-xl text-xs font-semibold">Refresh</button>
         <a href="index.html" class="bg-brand-600 text-white px-3 py-2 rounded-xl text-xs font-semibold">Lihat Web</a>
       </div>
@@ -34,6 +55,7 @@
 
     <div id="status-msg" class="hidden p-3 rounded-xl text-sm font-medium"></div>
 
+    <!-- Preview Pricelist Cepat -->
     <div class="bg-white rounded-2xl border border-brand-200 overflow-hidden">
       <div class="px-4 py-3 bg-brand-100/70 border-b border-brand-200 text-xs font-bold uppercase tracking-wider text-brand-700">
         Preview Pricelist Aktif
@@ -69,6 +91,48 @@
       el.className = `p-3 rounded-xl text-sm font-medium ${isError ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-800'}`;
       el.classList.remove('hidden');
       setTimeout(() => el.classList.add('hidden'), 4500);
+    }
+
+    function setUnlockedUI(unlocked) {
+      document.getElementById('auth-gate').classList.toggle('hidden', unlocked);
+      document.getElementById('admin-workspace').classList.toggle('hidden', !unlocked);
+    }
+
+    function lockAdmin() {
+      clearAdminPassword();
+      setUnlockedUI(false);
+      document.getElementById('gate-password').focus();
+    }
+
+    async function handleUnlock(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('gate-error');
+      const btn = document.getElementById('gate-submit');
+      const password = document.getElementById('gate-password').value.trim();
+      if (!password) return;
+
+      errEl.classList.add('hidden');
+      btn.disabled = true;
+      btn.textContent = 'Memeriksa...';
+
+      try {
+        const result = await postAdminPayload({ action: 'verifyAuth', password });
+        if (result.status === 'success') {
+          saveAdminPassword(password);
+          document.getElementById('gate-password').value = '';
+          setUnlockedUI(true);
+          await loadProducts();
+        } else {
+          errEl.textContent = result.message || 'Password salah.';
+          errEl.classList.remove('hidden');
+        }
+      } catch (err) {
+        errEl.textContent = 'Gagal memverifikasi password. Cek API_URL atau deployment Apps Script.';
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Buka Panel Admin';
+      }
     }
 
     async function loadProducts() {
@@ -165,12 +229,13 @@
     }
 
     async function uploadPhoto(idx, inputEl) {
-      const pin = document.getElementById('admin-pin').value.trim();
+      const password = getSavedAdminPassword();
       const file = inputEl.files[0];
       if (!file) return;
-      if (!pin) {
+      if (!password) {
         inputEl.value = '';
-        return showStatus('Masukkan PIN Admin dulu sebelum upload foto!', true);
+        lockAdmin();
+        return showStatus('Sesi admin habis. Silakan masuk ulang.', true);
       }
 
       showStatus(`Mengupload foto ${products[idx].name}...`);
@@ -178,7 +243,7 @@
         const base64 = await compressImageToBase64(file);
         const result = await postAdminPayload({
           action: 'uploadImage',
-          pin,
+          password,
           fileName: `${products[idx].id}-${Date.now()}.jpg`,
           mimeType: 'image/jpeg',
           base64
@@ -198,8 +263,11 @@
     }
 
     async function saveProduct(idx) {
-      const pin = document.getElementById('admin-pin').value.trim();
-      if (!pin) return showStatus('Masukkan PIN Admin terlebih dahulu!', true);
+      const password = getSavedAdminPassword();
+      if (!password) {
+        lockAdmin();
+        return showStatus('Sesi admin habis. Silakan masuk ulang.', true);
+      }
 
       const p250Val = document.getElementById(`p250-${idx}`).value;
       const p150Val = document.getElementById(`p150-${idx}`).value;
@@ -217,7 +285,7 @@
       };
 
       try {
-        const result = await postAdminPayload({ action: 'updateProduct', pin, product: updated });
+        const result = await postAdminPayload({ action: 'updateProduct', password, product: updated });
         if (result.status === 'success') {
           products[idx] = updated;
           renderPreview();
@@ -231,7 +299,24 @@
       }
     }
 
-    loadProducts();
+    (async () => {
+      const savedPw = getSavedAdminPassword();
+      if (!savedPw) {
+        setUnlockedUI(false);
+        return;
+      }
+      try {
+        const res = await postAdminPayload({ action: 'verifyAuth', password: savedPw });
+        if (res.status === 'success') {
+          setUnlockedUI(true);
+          await loadProducts();
+        } else {
+          lockAdmin();
+        }
+      } catch (e) {
+        lockAdmin();
+      }
+    })();
   </script>
 </body>
 </html>
