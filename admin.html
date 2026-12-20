@@ -103,7 +103,7 @@
 
   <script>
     const PIN_STORAGE_KEY = 'titik_rasa_admin_pin';
-    const MAX_BASE64_PER_PRODUCT = 7800; // aman untuk 6 produk dalam 1 sel AppState (< 49.000 chars)
+    const MAX_BASE64_PER_PRODUCT = 38000; // aman untuk 6 produk dalam 1 sel AppState (< 49.000 chars)
     let productsCache = [];
     const pendingImages = {}; // { [productId]: 'data:image/jpeg;base64,...' }
 
@@ -168,9 +168,10 @@
           img.onerror = () => reject(new Error('Format gambar tidak didukung'));
           img.onload = () => {
             const steps = [
-              { maxDim: 520, quality: 0.72 },
-              { maxDim: 380, quality: 0.62 },
-              { maxDim: 280, quality: 0.52 }
+              { maxDim: 480, quality: 0.72 },
+              { maxDim: 360, quality: 0.58 },
+              { maxDim: 260, quality: 0.45 },
+              { maxDim: 200, quality: 0.35 }
             ];
             const canvas = document.createElement('canvas');
             const ctx = canvas.getContext('2d');
@@ -222,6 +223,8 @@
         }
         setStatus(`Foto ${file.name} siap. Klik "Simpan Pricelist & Foto" untuk menyimpan ke AppState.`, 'success');
       } catch (err) {
+        const infoEl = document.getElementById(`photo-info-${productId}`);
+        if (infoEl) infoEl.textContent = `Gagal kompres: ${err.message}`;
         setStatus(err.message, 'error');
       }
     }
